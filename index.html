@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaGrow AI - Dashboard de Métricas</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="dark-mode">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" style="position: fixed; bottom: 24px; right: 24px; z-index: 10000; display: flex; flex-direction: column; gap: 12px;"></div>
+
+    <!-- Smooth Loading Overlay -->
+    <div id="app-loading" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0b1326; z-index: 9999; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s ease;">
+        <div style="text-align: center;">
+            <div style="width: 40px; height: 40px; border: 3px solid rgba(225, 48, 108, 0.2); border-top-color: #E1306C; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px;"></div>
+            <p style="color: #94a3b8; font-size: 14px; font-weight: 500; letter-spacing: 1px;">INSTAGROW AI</p>
+        </div>
+    </div>
+
+    <style>
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .app-ready #app-loading { opacity: 0; pointer-events: none; }
+        #app-container-inner { opacity: 0; transition: opacity 0.4s ease; }
+        .app-ready #app-container-inner { opacity: 1; }
+    </style>
+
+    <script>
+        // Emergency Fallback: Remove loader if script hangs
+        setTimeout(() => {
+            document.body.classList.add('app-ready');
+            console.warn("InstaGrow AI: Proteção de carregamento ativada (Fallback).");
+        }, 5000);
+    </script>
+
+    <div class="app-container" id="app-container-inner">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i data-lucide="sparkles"></i>
+                <span>InstaGrow AI</span>
+            </div>
+            <nav>
+                <button class="nav-item active" data-view="overview">
+                    <i data-lucide="layout-dashboard"></i> Visão Geral
+                </button>
+                <div class="nav-group">RELATÓRIOS</div>
+                <button class="nav-item" data-view="daily"><i data-lucide="calendar-days"></i> Diário</button>
+                <button class="nav-item" data-view="weekly"><i data-lucide="calendar-range"></i> Semanal</button>
+                <button class="nav-item" data-view="monthly"><i data-lucide="calendar"></i> Mensal</button>
+                <button class="nav-item" data-view="yearly"><i data-lucide="layers"></i> Anual</button>
+                
+                <div class="nav-group">INTELIGÊNCIA</div>
+                <button class="nav-item" data-view="insights"><i data-lucide="lightbulb"></i> Insights IA</button>
+                <button class="nav-item" data-view="settings"><i data-lucide="settings"></i> Configurações</button>
+            </nav>
+            <div class="sidebar-footer">
+                <button id="exportPdfBtn" class="btn-primary">
+                    <i data-lucide="download"></i> Gerar PDF
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="search-bar">
+                    <i data-lucide="search"></i>
+                    <input type="text" placeholder="Pesquisar métricas...">
+                </div>
+                <div class="user-profile">
+                    <div id="login-section">
+                        <button id="connectIgBtn" class="btn-instagram">
+                            <i data-lucide="instagram"></i> Conectar Instagram
+                        </button>
+                    </div>
+                    <div id="logged-section" class="hidden">
+                        <div class="stats-pill">
+                            <span class="dot pulse"></span>
+                            Online
+                        </div>
+                        <div class="user-info-mini">
+                            <div class="avatar">
+                                <img src="https://images.unsplash.com/photo-1614850523296-d8c1af93d400?w=100&h=100&fit=crop" alt="User">
+                            </div>
+                            <span id="username-display">@leandro_marketing</span>
+                        </div>
+                        <button id="logoutBtn" class="btn-logout" title="Sair">
+                            <i data-lucide="log-out"></i>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section id="view-overview" class="view active">
+                <div class="view-header"><h1>Visão Geral</h1></div>
+                <div class="kpi-grid">
+                    <div class="kpi-card glass">
+                        <div class="kpi-info">
+                            <span class="label">Seguidores</span>
+                            <h2 class="value" id="kpi-followers">--</h2>
+                            <span class="trend up" id="kpi-followers-trend">--</span>
+                        </div>
+                        <i data-lucide="users" class="kpi-icon"></i>
+                    </div>
+                    <div class="kpi-card glass">
+                        <div class="kpi-info">
+                            <span class="label">Alcance</span>
+                            <h2 class="value" id="kpi-reach">--</h2>
+                            <span class="trend up" id="kpi-reach-trend">--</span>
+                        </div>
+                        <i data-lucide="eye" class="kpi-icon"></i>
+                    </div>
+                    <div class="kpi-card glass">
+                        <div class="kpi-info">
+                            <span class="label">Engajamento</span>
+                            <h2 class="value" id="kpi-eng">--</h2>
+                            <span class="trend up" id="kpi-eng-trend">--</span>
+                        </div>
+                        <i data-lucide="heart" class="kpi-icon"></i>
+                    </div>
+                    <div class="kpi-card glass">
+                        <div class="kpi-info">
+                            <span class="label">Stories</span>
+                            <h2 class="value" id="kpi-stories">--</h2>
+                            <span class="trend up" id="kpi-stories-trend">--</span>
+                        </div>
+                        <i data-lucide="play-circle" class="kpi-icon"></i>
+                    </div>
+                </div>
+                <div class="charts-row">
+                    <div class="chart-container glass"><canvas id="growthChart"></canvas></div>
+                    <div class="chart-container glass mini"><canvas id="engagementChart"></canvas></div>
+                </div>
+                <!-- AI Tip -->
+                <div class="ai-banner glass" style="margin-top: 30px;">
+                    <i data-lucide="sparkle" style="color: #ffb1c0;"></i>
+                    <p style="margin-left: 15px;">Dica: Seus Reels performam melhor às quartas-feiras.</p>
+                </div>
+            </section>
+
+            <!-- Details View -->
+            <section id="view-details" class="view">
+                <div class="view-header"><h1 id="detail-title">Relatório</h1></div>
+                <div id="detail-content" class="detail-grid"></div>
+            </section>
+
+            <!-- Insights AI View -->
+            <section id="view-insights" class="view">
+                <div class="view-header"><h1>Insights & Estratégias</h1></div>
+                <div class="insight-card glass special">
+                    <h3>Como Crescer 20%?</h3>
+                    <p>Aumente a frequência de Reels educativos para 5x por semana.</p>
+                </div>
+            </section>
+
+            <!-- Settings / Calibration View -->
+            <section id="view-settings" class="view">
+                <div class="view-header">
+                    <h1>Calibragem de Dados Reais</h1>
+                    <div class="status-badge" style="background: rgba(255, 177, 192, 0.1); color: #ffb1c0;">Modo Manual</div>
+                </div>
+
+                <div class="calibration-form glass animate-slide-up" style="padding: 32px; max-width: 800px;">
+                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 24px;">Insira seus números reais abaixo para que a IA gere relatórios e gráficos totalmente personalizados para o seu perfil.</p>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                        <div class="input-group">
+                            <label><i data-lucide="users"></i> Seguidores Atuais</label>
+                            <input type="number" id="input-followers" placeholder="Ex: 5400" class="glass-input">
+                        </div>
+                        <div class="input-group">
+                            <label><i data-lucide="eye"></i> Alcance (Últimos 30 dias)</label>
+                            <input type="number" id="input-reach" placeholder="Ex: 15400" class="glass-input">
+                        </div>
+                        <div class="input-group">
+                            <label><i data-lucide="heart"></i> Taxa de Engajamento (%)</label>
+                            <input type="number" id="input-eng" placeholder="Ex: 4.5" class="glass-input">
+                        </div>
+                        <div class="input-group">
+                            <label><i data-lucide="play-circle"></i> Média de Stories</label>
+                            <input type="number" id="input-stories" placeholder="Ex: 350" class="glass-input">
+                        </div>
+                    </div>
+
+                    <div class="input-group" style="margin-top: 24px;">
+                        <label><i data-lucide="target"></i> Sua Meta de Seguidores (Objetivo)</label>
+                        <input type="number" id="input-goal" placeholder="Quanto você quer atingir?" class="glass-input">
+                    </div>
+
+                    <div style="margin-top: 32px; display: flex; gap: 16px;">
+                        <button id="saveCalibrationBtn" class="btn-primary" style="flex: 2;">
+                            <i data-lucide="check-circle-2"></i> Salvar e Atualizar Dashboard
+                        </button>
+                        <button id="resetCalibrationBtn" class="btn-secondary" style="flex: 1;">Limpar Tudo</button>
+                    </div>
+                </div>
+
+                <div class="calibration-tip glass animate-slide-up" style="margin-top: 24px; padding: 20px; animation-delay: 0.1s; border-left: 4px solid #4ade80;">
+                    <p style="font-size: 13px; color: #4ade80;"><i data-lucide="info" style="width: 14px; margin-right: 8px;"></i> Seus dados são salvos apenas neste navegador de forma segura e não são compartilhados.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content glass">
+            <div class="modal-header">
+                <h2>Conectar sua Conta</h2>
+                <button class="close-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <p>Insira suas credenciais do Instagram para que a IA analise suas métricas em tempo real.</p>
+                
+                <div class="login-form">
+                    <div class="input-group">
+                        <label><i data-lucide="user"></i> Usuário</label>
+                        <input type="text" id="igUsername" placeholder="@seu_perfil" class="glass-input">
+                    </div>
+                    <div class="input-group" style="margin-top: 20px;">
+                        <label><i data-lucide="lock"></i> Senha</label>
+                        <input type="password" id="igPassword" placeholder="••••••••" class="glass-input">
+                    </div>
+                </div>
+
+                <div class="privacy-note">
+                    <i data-lucide="shield-check"></i>
+                    <span>Seus dados são criptografados e processados localmente pela IA.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="loginSubmitBtn" class="btn-primary" style="width: 100%;">Entrar com Instagram</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logout Modal -->
+    <div id="logoutModal" class="modal">
+        <div class="modal-content glass">
+            <div class="modal-header"><h2>Sair?</h2><button class="close-logout-modal"><i data-lucide="x"></i></button></div>
+            <div class="modal-body"><p>Tem certeza que deseja desconectar?</p></div>
+            <div class="modal-footer" style="display: flex; gap: 12px;">
+                <button id="cancelLogoutBtn" class="btn-secondary" style="flex: 1;">Não</button>
+                <button id="confirmLogoutBtn" class="btn-primary" style="flex: 1; background: #f87171;">Sim, Sair</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic with Cache Busting -->
+    <script src="app.js?v=2.1"></script>
+</body>
+</html>
